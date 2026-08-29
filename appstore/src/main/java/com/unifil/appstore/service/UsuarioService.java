@@ -5,8 +5,11 @@ import com.unifil.appstore.dto.request.RequestUsuarioDto;
 import com.unifil.appstore.dto.response.ResponseUsuarioDto;
 import com.unifil.appstore.enums.person.PersonRole;
 import com.unifil.appstore.models.Credencial;
+import com.unifil.appstore.models.Projeto;
 import com.unifil.appstore.models.Usuario;
 import com.unifil.appstore.repository.CredencialRepository;
+import com.unifil.appstore.repository.ProjetoRepository;
+import com.unifil.appstore.repository.TokensRepository;
 import com.unifil.appstore.repository.UsuarioRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,12 +28,16 @@ public class UsuarioService {
 
     private final UsuarioRepository repository;
     private final CredencialRepository credencialRepository;
+    private final ProjetoRepository projetoRepository;
+    private final TokensRepository tokenRepository;
     private final PasswordEncoder passwordEncoder;
 
     @Autowired
-    public UsuarioService(UsuarioRepository repository, CredencialRepository credencialRepository, PasswordEncoder passwordEncoder) {
+    public UsuarioService(UsuarioRepository repository, CredencialRepository credencialRepository, ProjetoRepository projetoRepository, TokensRepository tokenRepository, PasswordEncoder passwordEncoder) {
         this.repository = repository;
         this.credencialRepository = credencialRepository;
+        this.projetoRepository = projetoRepository;
+        this.tokenRepository = tokenRepository;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -85,7 +92,7 @@ public class UsuarioService {
     }
 
     public List<ResponseUsuarioDto> listarUsuarios() {
-        return repository.findAll().stream()
+        return repository.findAllByAtivoTrue().stream()
                 .map(usuario -> converterParaDto(usuario, usuario.getCredencial()))
                 .collect(Collectors.toList());
     }
@@ -122,6 +129,23 @@ public class UsuarioService {
     public void removerUsuario(Long id) {
         Usuario usuario = repository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
+
+        if (projetoRepository.possuiProjetoAtivoVinculado(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Não é possível excluir: aluno possui projeto vinculado. Remova-o do projeto primeiro.");
+        }
+
+        List<Projeto> projetosCriados = projetoRepository.findAllByCriador_Id(id);
+        for (Projeto projeto : projetosCriados) {
+            projetoRepository.removerMembrosDoProjeto(projeto.getId());
+            projetoRepository.delete(projeto);
+        }
+
+        projetoRepository.removerUsuarioDeTodosOsProjetos(id);
+
+        Credencial credencial = usuario.getCredencial();
+        tokenRepository.deleteByCredencialId(credencial.getId());
+        credencialRepository.delete(credencial);
+
         repository.delete(usuario);
     }
 

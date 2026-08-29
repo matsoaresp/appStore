@@ -8,4 +8,7 @@ import java.util.Optional;
 public interface TokensRepository extends JpaRepository<Tokens, Long> {
 
     Optional<Tokens> findByToken(String token);
+
+    void deleteByCredencialId(Long credencialId);
+
 }
