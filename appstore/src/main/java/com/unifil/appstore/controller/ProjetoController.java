@@ -30,12 +30,6 @@ public class ProjetoController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    @GetMapping("/{id}")
-    public ResponseEntity<ResponseProjetoDto> encontrarProjeto(@PathVariable Long id) {
-        ResponseProjetoDto response = service.encontrarProjeto(id);
-        return ResponseEntity.ok(response);
-    }
-
     @GetMapping
     public ResponseEntity<List<ResponseProjetoDto>> listarProjetos() {
         List<ResponseProjetoDto> response = service.listarProjetos();

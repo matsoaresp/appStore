@@ -2,7 +2,6 @@ package com.unifil.appstore.repository;
 
 import com.unifil.appstore.models.Projeto;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -10,12 +9,11 @@ import java.util.List;
 
 
 
-
-
-
 public interface ProjetoRepository extends JpaRepository<Projeto, Long> {
 
     List<Projeto> findAllByExcluidoEmIsNull();
+
+    long countByExcluidoEmIsNull();
 
     List<Projeto> findAllByCriador_IdAndExcluidoEmIsNull(Long criadorId);
 
@@ -29,14 +27,4 @@ public interface ProjetoRepository extends JpaRepository<Projeto, Long> {
             "WHERE p.excluidoEm IS NULL " +
             "AND (p.criador.id = :usuarioId OR :usuarioId IN (SELECT m.id FROM p.membros m))")
     boolean possuiProjetoAtivoVinculado(@Param("usuarioId") Long usuarioId);
-
-    @Modifying
-    @Query(value = "DELETE FROM tb_projeto_membros WHERE usuario_id = :usuarioId", nativeQuery = true)
-    void removerUsuarioDeTodosOsProjetos(@Param("usuarioId") Long usuarioId);
-
-    @Modifying
-    @Query(value = "DELETE FROM tb_projeto_membros WHERE projeto_id = :projetoId", nativeQuery = true)
-    void removerMembrosDoProjeto(@Param("projetoId") Long projetoId);
-
-    List<Projeto> findAllByCriador_Id(Long criadorId);
 }

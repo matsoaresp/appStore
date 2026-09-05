@@ -66,11 +66,6 @@ public class ProjetoService {
         return converterParaDto(projeto);
     }
 
-    public ResponseProjetoDto encontrarProjeto(Long id) {
-        Projeto projeto = buscarProjetoAtivo(id);
-        return converterParaDto(projeto);
-    }
-
     public List<ResponseProjetoDto> listarProjetos() {
         List<Projeto> projetos = repository.findAllByExcluidoEmIsNull();
 
@@ -159,7 +154,7 @@ public class ProjetoService {
     }
 
     private void validarPodeGerenciar(PersonRole role) {
-        if (role != PersonRole.ADMIN) {
+        if (role != PersonRole.ADMIN && role != PersonRole.PROFESSOR) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Apenas professores podem gerenciar projetos");
         }
     }

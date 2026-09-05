@@ -1,5 +1,6 @@
 package com.unifil.appstore.models;
 
+import com.unifil.appstore.enums.person.StatusUsuario;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -27,8 +28,24 @@ public class Usuario {
     @Column(name = "data_criacao", updatable = false)
     private LocalDateTime dataCriacao;
 
-    private boolean ativo;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private StatusUsuario status = StatusUsuario.ATIVO;
+
+    public boolean isAtivo() {
+        return status == StatusUsuario.ATIVO;
+    }
+
+    private LocalDateTime excluidoEm;
+
+    public boolean isExcluido() {
+        return excluidoEm != null;
+    }
 
     @OneToOne(mappedBy = "usuario", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Credencial credencial;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "professor_responsavel_id")
+    private Usuario professorResponsavel;
 }

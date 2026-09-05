@@ -41,10 +41,9 @@ public class Credencial implements UserDetails {
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         if (this.role == PersonRole.ADMIN) {
-            return List.of(
-                    new SimpleGrantedAuthority("ROLE_ADMIN"),
-                    new SimpleGrantedAuthority("ROLE_STUDENT")
-            );
+            return List.of(new SimpleGrantedAuthority("ROLE_ADMIN"));
+        } else if (this.role == PersonRole.PROFESSOR) {
+            return List.of(new SimpleGrantedAuthority("ROLE_PROFESSOR"));
         } else if (this.role == PersonRole.STUDENT) {
             return List.of(new SimpleGrantedAuthority("ROLE_STUDENT"));
         }
@@ -78,6 +77,6 @@ public class Credencial implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return this.usuario != null && this.usuario.isAtivo();
+        return this.usuario != null && this.usuario.isAtivo() && !this.usuario.isExcluido();
     }
 }

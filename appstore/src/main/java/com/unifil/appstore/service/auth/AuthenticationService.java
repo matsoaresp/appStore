@@ -4,6 +4,8 @@ import com.unifil.appstore.dto.request.RequestAuthenticationDto;
 import com.unifil.appstore.dto.request.RequestRegisterDto;
 import com.unifil.appstore.dto.response.ResponseAuthenticationDto;
 import com.unifil.appstore.dto.response.ResponseUsuarioDto;
+import com.unifil.appstore.enums.person.PersonRole;
+import com.unifil.appstore.enums.person.StatusUsuario;
 import com.unifil.appstore.models.Credencial;
 import com.unifil.appstore.models.Tokens;
 import com.unifil.appstore.models.Usuario;
@@ -76,6 +78,30 @@ public class AuthenticationService {
     }
 
     @Transactional
+    public void registrarAdmin(RequestRegisterDto dto) {
+        if (credencialRepository.findByLogin(dto.getLogin()).isPresent()) {
+            throw new RuntimeException("Já existe um usuário com este login.");
+        }
+        if (usuarioRepository.findByEmail(dto.getEmail()).isPresent()) {
+            throw new RuntimeException("Já existe um usuário com este email.");
+        }
+
+        Usuario novoUsuario = new Usuario();
+        novoUsuario.setNome(dto.getNome());
+        novoUsuario.setEmail(dto.getEmail());
+        novoUsuario.setDataCriacao(LocalDateTime.now());
+        novoUsuario.setStatus(StatusUsuario.ATIVO);
+        usuarioRepository.save(novoUsuario);
+
+        Credencial novaCredencial = new Credencial();
+        novaCredencial.setLogin(dto.getLogin());
+        novaCredencial.setSenha(passwordEncoder.encode(dto.getSenha()));
+        novaCredencial.setRole(PersonRole.ADMIN);
+        novaCredencial.setUsuario(novoUsuario);
+        credencialRepository.save(novaCredencial);
+    }
+
+    @Transactional
     public void registrar(RequestRegisterDto dto) {
         if (credencialRepository.findByLogin(dto.getLogin()).isPresent()) {
             throw new RuntimeException("Já existe um usuário com este login.");
@@ -88,13 +114,13 @@ public class AuthenticationService {
         novoUsuario.setNome(dto.getNome());
         novoUsuario.setEmail(dto.getEmail());
         novoUsuario.setDataCriacao(LocalDateTime.now());
-        novoUsuario.setAtivo(true);
+        novoUsuario.setStatus(StatusUsuario.ATIVO);
         usuarioRepository.save(novoUsuario);
 
         Credencial novaCredencial = new Credencial();
         novaCredencial.setLogin(dto.getLogin());
         novaCredencial.setSenha(passwordEncoder.encode(dto.getSenha()));
-        novaCredencial.setRole(dto.getRole());
+        novaCredencial.setRole(PersonRole.STUDENT);
         novaCredencial.setUsuario(novoUsuario);
         credencialRepository.save(novaCredencial);
     }
@@ -128,6 +154,7 @@ public class AuthenticationService {
                 .orElseThrow(() -> new RuntimeException("Usuário não encontrado"));
 
         Usuario usuario = credencial.getUsuario();
+        Usuario professorResponsavel = usuario.getProfessorResponsavel();
 
         return new ResponseUsuarioDto(
                 usuario.getId(),
@@ -136,7 +163,9 @@ public class AuthenticationService {
                 credencial.getLogin(),
                 credencial.getRole(),
                 usuario.isAtivo(),
-                usuario.getDataCriacao()
+                usuario.getDataCriacao(),
+                professorResponsavel != null ? professorResponsavel.getId() : null,
+                professorResponsavel != null ? professorResponsavel.getNome() : null
         );
     }
 }

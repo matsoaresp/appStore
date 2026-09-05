@@ -6,16 +6,16 @@ package com.unifil.appstore.utils;
  * Este arquivo documenta como usar o sistema de autenticação com JWT
  *
  * ============================================================
- * 1. CRIAR USUÁRIO ALUNO (STUDENT)
+ * 1. CRIAR ALUNO (STUDENT)
  * ============================================================
  *
- * POST /usuario/aluno
+ * POST /usuario/admin/aluno       (ADMIN cria aluno, sem professor responsável)
+ * POST /usuario/professor/aluno   (PROFESSOR cria aluno vinculado a si mesmo)
  * Content-Type: application/json
  *
  * {
  *   "nome": "João Silva",
  *   "email": "joao@example.com",
- *   "matricula": "2024001",
  *   "senha": "senha123"
  * }
  *
@@ -25,23 +25,23 @@ package com.unifil.appstore.utils;
  *   "login": "joaosilva",
  *   "nome": "João Silva",
  *   "email": "joao@example.com",
- *   "matricula": "2024001",
  *   "role": "STUDENT",
  *   "ativo": true,
- *   "dataCriacao": "2024-01-15T10:30:00"
+ *   "dataCriacao": "2024-01-15T10:30:00",
+ *   "professorResponsavelId": 2,
+ *   "professorResponsavelNome": "Prof. Maria"
  * }
  *
  * ============================================================
- * 2. CRIAR USUÁRIO ADMIN (PROFESSOR)
+ * 2. CRIAR PROFESSOR (apenas ADMIN)
  * ============================================================
  *
- * POST /usuario/professor
+ * POST /usuario/admin/professor
  * Content-Type: application/json
  *
  * {
  *   "nome": "Prof. Maria",
  *   "email": "maria@example.com",
- *   "matricula": "PROF001",
  *   "senha": "senha456"
  * }
  *
@@ -51,8 +51,7 @@ package com.unifil.appstore.utils;
  *   "login": "profmaria",
  *   "nome": "Prof. Maria",
  *   "email": "maria@example.com",
- *   "matricula": "PROF001",
- *   "role": "ADMIN",
+ *   "role": "PROFESSOR",
  *   "ativo": true,
  *   "dataCriacao": "2024-01-15T10:30:00"
  * }
@@ -95,18 +94,25 @@ package com.unifil.appstore.utils;
  *
  * ENDPOINTS PÚBLICOS (sem autenticação):
  * - POST /auth/login
- * - POST /usuario/aluno (criar conta de aluno)
- * - POST /usuario/professor (criar conta de professor)
+ * - POST /auth/register (sempre cria STUDENT; a role não é mais escolhida pelo cliente)
  * - GET /swagger-ui/**
  * - GET /v3/api-docs/**
  *
- * ENDPOINTS RESTRITOS PARA ADMIN:
- * - DELETE /usuario/admin/** (apenas admins podem deletar)
+ * ENDPOINTS RESTRITOS PARA ADMIN (administrador supremo):
+ * - POST   /usuario/admin/professor    (criar professor)
+ * - GET    /usuario/admin/professores  (listar professores)
+ * - GET    /usuario/admin/dashboard    (métricas administrativas)
+ * - POST   /usuario/admin/aluno        (criar aluno sem professor responsável)
+ * - DELETE /usuario/{id}               (excluir usuário)
+ * - PATCH  /usuario/{id}/inativar      (inativar usuário)
  *
- * ENDPOINTS PARA STUDENT OU ADMIN:
- * - GET /usuario/{id}
- * - GET /usuario/todos
- * - PUT /usuario/atualizar/{id}
+ * ENDPOINTS PARA ADMIN OU PROFESSOR:
+ * - POST /usuario/professor/aluno (professor cadastra aluno vinculado a si)
+ *
+ * ENDPOINTS PARA ADMIN, PROFESSOR OU STUDENT:
+ * - GET /usuario/{id}     (ADMIN vê qualquer um; PROFESSOR vê a si mesmo e seus alunos)
+ * - GET /usuario/alunos   (ADMIN vê todos; PROFESSOR vê apenas os seus)
+ * - PUT /usuario/{id}     (mesma regra de posse do GET acima)
  *
  * ============================================================
  * 6. VALIDAR TOKEN
@@ -167,15 +173,22 @@ package com.unifil.appstore.utils;
  * 10. AUTORIDADES/ROLES
  * ============================================================
  *
- * ADMIN:
+ * ADMIN (administrador supremo do sistema):
  * - ROLE_ADMIN
- * - ROLE_STUDENT
  *
- * STUDENT:
+ * PROFESSOR:
+ * - ROLE_PROFESSOR
+ *
+ * STUDENT (aluno):
  * - ROLE_STUDENT
  *
  * VISITOR:
  * - ROLE_VISITOR
+ *
+ * Cada credencial carrega uma única authority correspondente à sua role.
+ * Rotas que devem ser acessíveis por mais de um perfil usam hasAnyRole(...)
+ * explicitamente no SecurityConfiguration, ao invés de o ADMIN herdar
+ * authorities de outras roles.
  *
  * ============================================================
  * 11. CRIPTOGRAFIA DE SENHA

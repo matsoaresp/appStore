@@ -21,5 +21,7 @@ public class ResponseUsuarioDto {
     private PersonRole role;
     private boolean ativo;
     private LocalDateTime dataCriacao;
+    private Long professorResponsavelId;
+    private String professorResponsavelNome;
 
 }

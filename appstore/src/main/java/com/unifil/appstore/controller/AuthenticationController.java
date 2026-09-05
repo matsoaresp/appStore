@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/auth")
-@CrossOrigin(origins = "${app.cors.allowed-origin}", maxAge = 3600)
 public class AuthenticationController {
 
     @Autowired
@@ -48,6 +47,16 @@ public class AuthenticationController {
         try {
             authenticationService.registrar(dto);
             return ResponseEntity.status(HttpStatus.CREATED).body("Usuário registrado com sucesso");
+        } catch (RuntimeException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
+    }
+
+    @PostMapping("/register-admin")
+    public ResponseEntity<?> registrarAdmin(@RequestBody @Valid RequestRegisterDto dto) {
+        try {
+            authenticationService.registrarAdmin(dto);
+            return ResponseEntity.status(HttpStatus.CREATED).body("Administrador registrado com sucesso");
         } catch (RuntimeException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
         }

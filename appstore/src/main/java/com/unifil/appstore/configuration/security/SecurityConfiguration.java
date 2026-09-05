@@ -1,6 +1,7 @@
 package com.unifil.appstore.configuration.security;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -19,7 +20,6 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.Arrays;
-import java.util.List;
 
 @Configuration
 @EnableWebSecurity
@@ -27,6 +27,9 @@ public class SecurityConfiguration {
 
     @Autowired
     private JwtAuthenticationFilter jwtAuthenticationFilter;
+
+    @Value("${app.cors.allowed-origin}")
+    private String allowedOrigins;
 
     @Bean
     public PasswordEncoder passwordEncoder() {
@@ -50,9 +53,13 @@ public class SecurityConfiguration {
                         .requestMatchers("/auth/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/usuario/admin/**").hasRole("ADMIN")
-                        .requestMatchers("/usuario/**").hasAnyRole("ADMIN", "STUDENT")
-                        .requestMatchers(HttpMethod.GET, "/projeto").hasRole("ADMIN")
-                        .requestMatchers("/projeto/**").hasAnyRole("ADMIN", "STUDENT")
+                        .requestMatchers(HttpMethod.DELETE, "/usuario/*").hasAnyRole("ADMIN", "PROFESSOR")
+                        .requestMatchers(HttpMethod.PATCH, "/usuario/*/inativar").hasAnyRole("ADMIN", "PROFESSOR")
+                        .requestMatchers(HttpMethod.PATCH, "/usuario/*/ativar").hasAnyRole("ADMIN", "PROFESSOR")
+                        .requestMatchers("/usuario/professor/**").hasAnyRole("ADMIN", "PROFESSOR")
+                        .requestMatchers("/usuario/**").hasAnyRole("ADMIN", "PROFESSOR", "STUDENT")
+                        .requestMatchers(HttpMethod.GET, "/projeto").hasAnyRole("ADMIN", "PROFESSOR")
+                        .requestMatchers("/projeto/**").hasAnyRole("ADMIN", "PROFESSOR", "STUDENT")
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
@@ -62,8 +69,11 @@ public class SecurityConfiguration {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of("http://localhost:3000", "http://localhost:5173"));
-        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        configuration.setAllowedOrigins(Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .toList());
+        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type"));
         configuration.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

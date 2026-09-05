@@ -2,10 +2,11 @@ package com.unifil.appstore.service;
 
 import com.unifil.appstore.dto.request.RequestUpdateUsuarioDto;
 import com.unifil.appstore.dto.request.RequestUsuarioDto;
+import com.unifil.appstore.dto.response.ResponseDashboardDto;
 import com.unifil.appstore.dto.response.ResponseUsuarioDto;
 import com.unifil.appstore.enums.person.PersonRole;
+import com.unifil.appstore.enums.person.StatusUsuario;
 import com.unifil.appstore.models.Credencial;
-import com.unifil.appstore.models.Projeto;
 import com.unifil.appstore.models.Usuario;
 import com.unifil.appstore.repository.CredencialRepository;
 import com.unifil.appstore.repository.ProjetoRepository;
@@ -20,7 +21,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -42,29 +42,45 @@ public class UsuarioService {
     }
 
     @Transactional
-    public ResponseUsuarioDto criarAluno(RequestUsuarioDto dto) {
-        return criarUsuario(dto, PersonRole.STUDENT);
+    public ResponseUsuarioDto criarAdmin(RequestUsuarioDto dto) {
+        return criarUsuario(dto, PersonRole.ADMIN, null);
     }
 
     @Transactional
     public ResponseUsuarioDto criarProfessor(RequestUsuarioDto dto) {
-        return criarUsuario(dto, PersonRole.ADMIN);
+        return criarUsuario(dto, PersonRole.PROFESSOR, null);
     }
 
-    private ResponseUsuarioDto criarUsuario(RequestUsuarioDto dto, PersonRole role) {
+    @Transactional
+    public ResponseUsuarioDto criarAluno(RequestUsuarioDto dto) {
+        return criarUsuario(dto, PersonRole.STUDENT, null);
+    }
+
+    @Transactional
+    public ResponseUsuarioDto criarAlunoPorProfessor(RequestUsuarioDto dto, Long professorId) {
+        Usuario professor = repository.findById(professorId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Professor não encontrado"));
+        return criarUsuario(dto, PersonRole.STUDENT, professor);
+    }
+
+    private ResponseUsuarioDto criarUsuario(RequestUsuarioDto dto, PersonRole role, Usuario professorResponsavel) {
         if (repository.existsByEmail(dto.getEmail())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email já existe");
+        }
+        if (credencialRepository.existsByLogin(dto.getLogin())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Login já existe");
         }
 
         Usuario usuario = new Usuario();
         usuario.setNome(dto.getNome());
         usuario.setEmail(dto.getEmail());
         usuario.setDataCriacao(LocalDateTime.now());
-        usuario.setAtivo(true);
+        usuario.setStatus(StatusUsuario.ATIVO);
+        usuario.setProfessorResponsavel(professorResponsavel);
         repository.save(usuario);
 
         Credencial credencial = new Credencial();
-        credencial.setLogin(gerarLogin(dto.getNome()));
+        credencial.setLogin(dto.getLogin());
         credencial.setSenha(passwordEncoder.encode(dto.getSenha()));
         credencial.setRole(role);
         credencial.setUsuario(usuario);
@@ -73,46 +89,46 @@ public class UsuarioService {
         return converterParaDto(usuario, credencial);
     }
 
-    public ResponseUsuarioDto encontrarUsuario(Long id) {
-        Usuario usuario = repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
+    public ResponseUsuarioDto encontrarUsuario(Long id, Credencial autenticado) {
+        Usuario usuario = buscarUsuarioAtivo(id);
+
+        validarAcesso(usuario, autenticado);
+
         return converterParaDto(usuario, usuario.getCredencial());
     }
 
-    public ResponseUsuarioDto encontrarAluno(Long id) {
-        Credencial credencial = credencialRepository.findByUsuario_IdAndRole(id, PersonRole.STUDENT)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Aluno não encontrado"));
-        return converterParaDto(credencial.getUsuario(), credencial);
-    }
-
-    public ResponseUsuarioDto encontrarProfessor(Long id) {
-        Credencial credencial = credencialRepository.findByUsuario_IdAndRole(id, PersonRole.ADMIN)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Professor não encontrado"));
-        return converterParaDto(credencial.getUsuario(), credencial);
-    }
-
-    public List<ResponseUsuarioDto> listarUsuarios() {
-        return repository.findAllByAtivoTrue().stream()
-                .map(usuario -> converterParaDto(usuario, usuario.getCredencial()))
-                .collect(Collectors.toList());
-    }
-
-    public List<ResponseUsuarioDto> listarAlunos() {
-        return credencialRepository.findAllByRole(PersonRole.STUDENT).stream()
+    public List<ResponseUsuarioDto> listarAdmins(Credencial autenticado) {
+        return credencialRepository.findAllByRoleAndUsuario_ExcluidoEmIsNull(PersonRole.ADMIN).stream()
+                .filter(credencial -> !credencial.getUsuario().getId().equals(autenticado.getUsuario().getId()))
                 .map(credencial -> converterParaDto(credencial.getUsuario(), credencial))
                 .collect(Collectors.toList());
     }
 
     public List<ResponseUsuarioDto> listarProfessores() {
-        return credencialRepository.findAllByRole(PersonRole.ADMIN).stream()
+        return credencialRepository.findAllByRoleAndUsuario_ExcluidoEmIsNull(PersonRole.PROFESSOR).stream()
+                .map(credencial -> converterParaDto(credencial.getUsuario(), credencial))
+                .collect(Collectors.toList());
+    }
+
+    public List<ResponseUsuarioDto> listarAlunos(Credencial autenticado) {
+        List<Credencial> credenciais;
+        if (autenticado.getRole() == PersonRole.PROFESSOR) {
+            credenciais = credencialRepository.findAllByRoleAndUsuario_ProfessorResponsavel_IdAndUsuario_ExcluidoEmIsNull(
+                    PersonRole.STUDENT, autenticado.getUsuario().getId());
+        } else {
+            credenciais = credencialRepository.findAllByRoleAndUsuario_ExcluidoEmIsNull(PersonRole.STUDENT);
+        }
+
+        return credenciais.stream()
                 .map(credencial -> converterParaDto(credencial.getUsuario(), credencial))
                 .collect(Collectors.toList());
     }
 
     @Transactional
-    public ResponseUsuarioDto atualizarUsuario(Long id, RequestUpdateUsuarioDto dto) {
-        Usuario usuario = repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
+    public ResponseUsuarioDto atualizarUsuario(Long id, RequestUpdateUsuarioDto dto, Credencial autenticado) {
+        Usuario usuario = buscarUsuarioAtivo(id);
+
+        validarAcesso(usuario, autenticado);
 
         if (!dto.getEmail().equals(usuario.getEmail()) && repository.existsByEmail(dto.getEmail())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email já existe");
@@ -126,39 +142,112 @@ public class UsuarioService {
     }
 
     @Transactional
-    public void removerUsuario(Long id) {
-        Usuario usuario = repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
+    public void removerUsuario(Long id, Credencial autenticado) {
+        Usuario usuario = buscarUsuarioAtivo(id);
+
+        validarPodeGerenciarAluno(usuario, autenticado);
 
         if (projetoRepository.possuiProjetoAtivoVinculado(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Não é possível excluir: aluno possui projeto vinculado. Remova-o do projeto primeiro.");
         }
 
-        List<Projeto> projetosCriados = projetoRepository.findAllByCriador_Id(id);
-        for (Projeto projeto : projetosCriados) {
-            projetoRepository.removerMembrosDoProjeto(projeto.getId());
-            projetoRepository.delete(projeto);
+        Credencial credencial = usuario.getCredencial();
+        if (credencial != null) {
+            tokenRepository.deleteByCredencialId(credencial.getId());
         }
 
-        projetoRepository.removerUsuarioDeTodosOsProjetos(id);
-
-        Credencial credencial = usuario.getCredencial();
-        tokenRepository.deleteByCredencialId(credencial.getId());
-        credencialRepository.delete(credencial);
-
-        repository.delete(usuario);
+        usuario.setExcluidoEm(LocalDateTime.now());
+        repository.save(usuario);
     }
 
     @Transactional
-    public int inativarUsuario(Long id) {
-        Usuario usuario = repository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
-        usuario.setAtivo(false);
+    public int inativarUsuario(Long id, Credencial autenticado) {
+        Usuario usuario = buscarUsuarioAtivo(id);
+
+        validarPodeGerenciarAluno(usuario, autenticado);
+
+        usuario.setStatus(StatusUsuario.INATIVO);
+        repository.save(usuario);
+
+        Credencial credencial = usuario.getCredencial();
+        if (credencial != null) {
+            tokenRepository.deleteByCredencialId(credencial.getId());
+        }
+        return 1;
+    }
+
+    @Transactional
+    public int ativarUsuario(Long id, Credencial autenticado) {
+        Usuario usuario = buscarUsuarioAtivo(id);
+
+        validarPodeGerenciarAluno(usuario, autenticado);
+
+        usuario.setStatus(StatusUsuario.ATIVO);
         repository.save(usuario);
         return 1;
     }
 
+    public ResponseDashboardDto obterDashboard() {
+        return new ResponseDashboardDto(
+                credencialRepository.countByRoleAndUsuario_ExcluidoEmIsNull(PersonRole.PROFESSOR),
+                credencialRepository.countByRoleAndUsuario_ExcluidoEmIsNull(PersonRole.STUDENT),
+                credencialRepository.countByRoleAndUsuario_StatusAndUsuario_ExcluidoEmIsNull(PersonRole.STUDENT, StatusUsuario.ATIVO),
+                projetoRepository.countByExcluidoEmIsNull()
+        );
+    }
+
+    private Usuario buscarUsuarioAtivo(Long id) {
+        Usuario usuario = repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
+
+        if (usuario.isExcluido()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado");
+        }
+
+        return usuario;
+    }
+
+    private void validarAcesso(Usuario alvo, Credencial autenticado) {
+        if (autenticado.getRole() == PersonRole.ADMIN) {
+            return;
+        }
+
+        boolean ehOProprioUsuario = autenticado.getUsuario().getId().equals(alvo.getId());
+        if (ehOProprioUsuario) {
+            return;
+        }
+
+        if (autenticado.getRole() == PersonRole.PROFESSOR) {
+            Usuario professorResponsavel = alvo.getProfessorResponsavel();
+            boolean ehAlunoDesteProfessor = professorResponsavel != null
+                    && professorResponsavel.getId().equals(autenticado.getUsuario().getId());
+            if (ehAlunoDesteProfessor) {
+                return;
+            }
+        }
+
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você não tem permissão para acessar este usuário");
+    }
+
+    private void validarPodeGerenciarAluno(Usuario alvo, Credencial autenticado) {
+        if (autenticado.getRole() == PersonRole.ADMIN) {
+            return;
+        }
+
+        if (autenticado.getRole() == PersonRole.PROFESSOR) {
+            Usuario professorResponsavel = alvo.getProfessorResponsavel();
+            boolean ehAlunoDesteProfessor = professorResponsavel != null
+                    && professorResponsavel.getId().equals(autenticado.getUsuario().getId());
+            if (ehAlunoDesteProfessor) {
+                return;
+            }
+        }
+
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Você não tem permissão para gerenciar este usuário");
+    }
+
     private ResponseUsuarioDto converterParaDto(Usuario usuario, Credencial credencial) {
+        Usuario professorResponsavel = usuario.getProfessorResponsavel();
         return new ResponseUsuarioDto(
                 usuario.getId(),
                 usuario.getNome(),
@@ -166,15 +255,9 @@ public class UsuarioService {
                 credencial.getLogin(),
                 credencial.getRole(),
                 usuario.isAtivo(),
-                usuario.getDataCriacao()
+                usuario.getDataCriacao(),
+                professorResponsavel != null ? professorResponsavel.getId() : null,
+                professorResponsavel != null ? professorResponsavel.getNome() : null
         );
-    }
-
-    private String gerarLogin(String nome) {
-        String login = nome.toLowerCase().replaceAll("\\s+", "");
-        if (credencialRepository.existsByLogin(login)) {
-            login = login + "_" + UUID.randomUUID().toString().substring(0, 4);
-        }
-        return login;
     }
 }

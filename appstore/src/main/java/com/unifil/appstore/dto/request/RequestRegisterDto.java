@@ -1,9 +1,7 @@
 package com.unifil.appstore.dto.request;
 
-import com.unifil.appstore.enums.person.PersonRole;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -27,7 +25,4 @@ public class RequestRegisterDto {
 
     @NotBlank(message = "Senha é obrigatória")
     private String senha;
-
-    @NotNull(message = "O tipo de usuário é obrigatório")
-    private PersonRole role;
 }
