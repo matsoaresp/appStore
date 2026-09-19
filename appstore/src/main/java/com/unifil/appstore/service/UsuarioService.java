@@ -71,17 +71,22 @@ public class UsuarioService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Login já existe");
         }
 
+        return criarUsuarioComCredencial(dto.getNome(), dto.getEmail(), dto.getLogin(), dto.getSenha(), role, professorResponsavel);
+    }
+
+    @Transactional
+    public ResponseUsuarioDto criarUsuarioComCredencial(String nome, String email, String login, String senha, PersonRole role, Usuario professorResponsavel) {
         Usuario usuario = new Usuario();
-        usuario.setNome(dto.getNome());
-        usuario.setEmail(dto.getEmail());
+        usuario.setNome(nome);
+        usuario.setEmail(email);
         usuario.setDataCriacao(LocalDateTime.now());
         usuario.setStatus(StatusUsuario.ATIVO);
         usuario.setProfessorResponsavel(professorResponsavel);
         repository.save(usuario);
 
         Credencial credencial = new Credencial();
-        credencial.setLogin(dto.getLogin());
-        credencial.setSenha(passwordEncoder.encode(dto.getSenha()));
+        credencial.setLogin(login);
+        credencial.setSenha(passwordEncoder.encode(senha));
         credencial.setRole(role);
         credencial.setUsuario(usuario);
         credencialRepository.save(credencial);
@@ -156,6 +161,7 @@ public class UsuarioService {
             tokenRepository.deleteByCredencialId(credencial.getId());
         }
 
+        usuario.setStatus(StatusUsuario.EXCLUIDO);
         usuario.setExcluidoEm(LocalDateTime.now());
         repository.save(usuario);
     }

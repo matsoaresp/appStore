@@ -1,5 +1,6 @@
 package com.unifil.appstore.dto.request;
 
+import com.unifil.appstore.validation.StrongPassword;
 import jakarta.validation.constraints.NotBlank;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -16,5 +17,6 @@ public class RequestChangePasswordDto {
     private String senhaAtual;
 
     @NotBlank(message = "Nova senha é obrigatória")
+    @StrongPassword
     private String novaSenha;
 }

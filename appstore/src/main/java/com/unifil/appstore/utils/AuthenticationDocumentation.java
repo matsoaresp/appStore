@@ -137,7 +137,6 @@ package com.unifil.appstore.utils;
  *   "login": "joaosilva",
  *   "nome": "João Silva",
  *   "email": "joao@example.com",
- *   "matricula": "2024001",
  *   "role": "STUDENT",
  *   "ativo": true,
  *   "dataCriacao": "2024-01-15T10:30:00"

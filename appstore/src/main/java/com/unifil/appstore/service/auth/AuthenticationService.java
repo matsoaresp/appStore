@@ -5,22 +5,19 @@ import com.unifil.appstore.dto.request.RequestRegisterDto;
 import com.unifil.appstore.dto.response.ResponseAuthenticationDto;
 import com.unifil.appstore.dto.response.ResponseUsuarioDto;
 import com.unifil.appstore.enums.person.PersonRole;
-import com.unifil.appstore.enums.person.StatusUsuario;
 import com.unifil.appstore.models.Credencial;
 import com.unifil.appstore.models.Tokens;
 import com.unifil.appstore.models.Usuario;
 import com.unifil.appstore.repository.CredencialRepository;
 import com.unifil.appstore.repository.TokensRepository;
 import com.unifil.appstore.repository.UsuarioRepository;
+import com.unifil.appstore.service.UsuarioService;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-
-import java.time.LocalDateTime;
 
 @Service
 public class AuthenticationService {
@@ -38,7 +35,7 @@ public class AuthenticationService {
     @Autowired
     private AuthenticationManager authenticationManager;
     @Autowired
-    private PasswordEncoder passwordEncoder;
+    private UsuarioService usuarioService;
 
     @Value("${api.security.token.expiration}")
     private Long expiration;
@@ -86,19 +83,7 @@ public class AuthenticationService {
             throw new RuntimeException("Já existe um usuário com este email.");
         }
 
-        Usuario novoUsuario = new Usuario();
-        novoUsuario.setNome(dto.getNome());
-        novoUsuario.setEmail(dto.getEmail());
-        novoUsuario.setDataCriacao(LocalDateTime.now());
-        novoUsuario.setStatus(StatusUsuario.ATIVO);
-        usuarioRepository.save(novoUsuario);
-
-        Credencial novaCredencial = new Credencial();
-        novaCredencial.setLogin(dto.getLogin());
-        novaCredencial.setSenha(passwordEncoder.encode(dto.getSenha()));
-        novaCredencial.setRole(PersonRole.ADMIN);
-        novaCredencial.setUsuario(novoUsuario);
-        credencialRepository.save(novaCredencial);
+        usuarioService.criarUsuarioComCredencial(dto.getNome(), dto.getEmail(), dto.getLogin(), dto.getSenha(), PersonRole.ADMIN, null);
     }
 
     @Transactional
@@ -110,19 +95,7 @@ public class AuthenticationService {
             throw new RuntimeException("Já existe um usuário com este email.");
         }
 
-        Usuario novoUsuario = new Usuario();
-        novoUsuario.setNome(dto.getNome());
-        novoUsuario.setEmail(dto.getEmail());
-        novoUsuario.setDataCriacao(LocalDateTime.now());
-        novoUsuario.setStatus(StatusUsuario.ATIVO);
-        usuarioRepository.save(novoUsuario);
-
-        Credencial novaCredencial = new Credencial();
-        novaCredencial.setLogin(dto.getLogin());
-        novaCredencial.setSenha(passwordEncoder.encode(dto.getSenha()));
-        novaCredencial.setRole(PersonRole.STUDENT);
-        novaCredencial.setUsuario(novoUsuario);
-        credencialRepository.save(novaCredencial);
+        usuarioService.criarUsuarioComCredencial(dto.getNome(), dto.getEmail(), dto.getLogin(), dto.getSenha(), PersonRole.STUDENT, null);
     }
 
     @Transactional
